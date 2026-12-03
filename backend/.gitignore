@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+.env
+*.db
+instance/
+uploads/question_banks/*
+!uploads/question_banks/.gitkeep
+.DS_Store
+dist/
+node_modules/
+*.log
