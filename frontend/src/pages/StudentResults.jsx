@@ -1,13 +1,14 @@
+
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
-export default function StudentExams() {
-  const [exams, setExams] = useState([]);
-  const [submittedExamIds, setSubmittedExamIds] = useState(new Set());
+export default function StudentResults() {
+  const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -19,37 +20,20 @@ export default function StudentExams() {
     .toUpperCase();
 
   useEffect(() => {
-    loadData();
+    loadResults();
   }, []);
 
-  const loadData = async () => {
+  const loadResults = async () => {
     try {
-      const [examsRes, resultsRes] = await Promise.all([
-        api.get('/exams/published'),
-        api.get('/attempts/my-results'),
-      ]);
-
-      setExams(examsRes.data || []);
-
-      const ids = new Set(
-        (resultsRes.data || [])
-          .map((r) => r.exam_id)
-          .filter(Boolean)
-          .map(String)
-      );
-      setSubmittedExamIds(ids);
+      const res = await api.get('/attempts/my-results');
+      setResults(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to load exams');
+      setError(
+        err.response?.data?.error || 'Failed to load your results.'
+      );
     } finally {
       setLoading(false);
     }
-  };
-
-  const isSubmitted = (examId) => submittedExamIds.has(String(examId));
-
-  const startExam = (examId) => {
-    if (isSubmitted(examId)) return;
-    navigate(`/exam/${examId}/start`);
   };
 
   return (
@@ -60,8 +44,11 @@ export default function StudentExams() {
             <div className="w-9 h-9 rounded-lg bg-[#1e3a5f] flex items-center justify-center text-white text-sm font-bold">
               E
             </div>
-            <span className="text-lg font-semibold text-[#1e3a5f]">ExamPro</span>
+            <span className="text-lg font-semibold text-[#1e3a5f]">
+              ExamPro
+            </span>
           </div>
+
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/dashboard')}
@@ -69,15 +56,18 @@ export default function StudentExams() {
             >
               Dashboard
             </button>
+
             <button
-              onClick={() => navigate('/student/results')}
+              onClick={() => navigate('/student/exams')}
               className="text-sm text-gray-600 hover:text-[#1e3a5f]"
             >
-              My Results
+              Available Exams
             </button>
+
             <div className="w-9 h-9 rounded-full bg-[#e8eef5] text-[#1e3a5f] flex items-center justify-center text-sm font-semibold">
               {initials}
             </div>
+
             <button
               onClick={() => {
                 logout();
@@ -95,72 +85,124 @@ export default function StudentExams() {
         <p className="text-xs font-medium tracking-widest text-gray-400 uppercase mb-2">
           Student
         </p>
-        <h1 className="text-3xl font-bold text-[#1e3a5f] mb-1">Available Exams</h1>
+
+        <h1 className="text-3xl font-bold text-[#1e3a5f] mb-1">
+          My Results
+        </h1>
+
         <p className="text-gray-500 text-sm mb-8">
-          Published exams you can take. One attempt per exam.
+          View your submitted exams, scores and performance.
         </p>
 
-        {loading && <p className="text-gray-500">Loading exams...</p>}
+        {loading && (
+          <p className="text-gray-500">Loading your results...</p>
+        )}
+
         {error && (
           <div className="bg-red-50 text-red-600 p-3 rounded-xl mb-4 text-sm">
             {error}
           </div>
         )}
 
-        {!loading && exams.length === 0 && (
+        {!loading && !error && results.length === 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
-            <div className="text-4xl mb-3">📋</div>
-            <p className="text-gray-600 font-medium">No published exams yet</p>
-            <p className="text-sm text-gray-400 mt-1">
-              Check back when your exam setter publishes an assessment.
+            <div className="text-4xl mb-3">📊</div>
+            <p className="text-gray-700 font-medium">
+              No results available yet
             </p>
+            <p className="text-sm text-gray-400 mt-1">
+              Your results will appear here after you submit an exam.
+            </p>
+
+            <button
+              onClick={() => navigate('/student/exams')}
+              className="mt-5 bg-[#1e3a5f] text-white px-5 py-2.5 rounded-xl text-sm"
+            >
+              View Available Exams
+            </button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {exams.map((exam) => {
-            const done = isSubmitted(exam.id);
-
-            return (
+        {!loading && results.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {results.map((result) => (
               <div
-                key={exam.id}
-                className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col"
+                key={result.attempt_id}
+                className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6"
               >
-                <div className="w-10 h-10 rounded-xl bg-yellow-100 flex items-center justify-center text-xl mb-4">
-                  📋
+                <div className="flex justify-between items-start gap-3 mb-4">
+                  <div>
+                    <h3 className="font-bold text-lg text-[#1e3a5f]">
+                      {result.exam_title}
+                    </h3>
+                    <p className="text-sm text-gray-400 mt-1">
+                      Code: {result.exam_code || '—'}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-medium ${
+                      result.is_passed
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-red-100 text-red-700'
+                    }`}
+                  >
+                    {result.is_passed ? 'Passed' : 'Failed'}
+                  </span>
                 </div>
-                <h3 className="font-bold text-lg text-[#1e3a5f] mb-1">
-                  {exam.title}
-                </h3>
-                <p className="text-sm text-gray-500 mb-2">
-                  Code: {exam.exam_code} · {exam.duration_minutes} min ·{' '}
-                  {exam.total_marks || 0} marks
-                  {exam.total_questions != null &&
-                    ` · ${exam.total_questions} questions`}
+
+                <div className="bg-[#f7f6f2] rounded-xl p-4 mb-4">
+                  <p className="text-sm text-gray-500">Your Score</p>
+                  <div className="text-3xl font-bold text-[#1e3a5f]">
+                    {result.percentage ?? 0}%
+                  </div>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {result.score ?? 0} / {result.total_marks ?? 0} marks
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center mb-4">
+                  <div className="bg-green-50 rounded-lg p-2">
+                    <p className="font-bold text-green-700">
+                      {result.correct ?? 0}
+                    </p>
+                    <p className="text-xs text-green-600">Correct</p>
+                  </div>
+
+                  <div className="bg-red-50 rounded-lg p-2">
+                    <p className="font-bold text-red-700">
+                      {result.incorrect ?? 0}
+                    </p>
+                    <p className="text-xs text-red-600">Incorrect</p>
+                  </div>
+
+                  <div className="bg-gray-50 rounded-lg p-2">
+                    <p className="font-bold text-gray-700">
+                      {result.unanswered ?? 0}
+                    </p>
+                    <p className="text-xs text-gray-500">Unanswered</p>
+                  </div>
+                </div>
+
+                <p className="text-xs text-gray-400 mb-4">
+                  Submitted:{' '}
+                  {result.submitted_at
+                    ? new Date(result.submitted_at).toLocaleString()
+                    : '—'}
                 </p>
 
-                {done && (
-                  <span className="text-xs mb-3 inline-block px-2 py-1 rounded-lg bg-gray-100 text-gray-600 w-fit">
-                    Already submitted
-                  </span>
-                )}
-
                 <button
-                  type="button"
-                  disabled={done}
-                  onClick={() => startExam(exam.id)}
-                  className={`mt-auto px-4 py-2.5 rounded-xl text-sm font-medium w-full sm:w-auto ${
-                    done
-                      ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                      : 'bg-[#1e3a5f] text-white hover:bg-[#162d4a]'
-                  }`}
+                  onClick={() =>
+                    navigate(`/results/${result.attempt_id}`)
+                  }
+                  className="w-full bg-[#1e3a5f] text-white py-2.5 rounded-xl text-sm font-medium hover:bg-[#162d4a]"
                 >
-                  {done ? 'Submitted' : 'Start exam →'}
+                  View Detailed Result →
                 </button>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
