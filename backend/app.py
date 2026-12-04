@@ -15,7 +15,14 @@ def create_app(config_class=Config):
 
     # Initialize extensions
     jwt.init_app(app)
-    cors.init_app(app, resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}})
+    cors.init_app(
+        app,
+        resources={
+             r"/api/.*": {
+            "origins": app.config["CORS_ORIGINS"]
+            }
+        }
+    )
 
     # Import models
     from database import models
